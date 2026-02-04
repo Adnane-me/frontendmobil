@@ -1,22 +1,99 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  Platform,
+} from "react-native";
 import { router } from "expo-router";
+import axios from "axios";
 
+/* ================= CONFIG API ================= */
+const getBaseURL = () => {
+  if (__DEV__) {
+    if (Platform.OS === "android") return "http://10.0.2.2:5000";
+    return "http://localhost:5000";
+  }
+  return "https://votre-api-production.com";
+};
+
+const api = axios.create({
+  baseURL: getBaseURL(),
+  timeout: 15000,
+  headers: {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  },
+});
+
+/* ================= SCREEN ================= */
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  // Fonction simulée de login
-  const handleLogin = () => {
-    if (email === "" || password === "") {
-      Alert.alert("Erreur", "Veuillez remplir tous les champs !");
-      return;
-    }
-    // Ici tu peux connecter ton API
-    Alert.alert("Succès", `Connecté avec ${email}`);
-    // router.push("/(tabs)"); // rediriger vers home
+  /* ================= VALIDATIONS ================= */
+  const isValidEmail = (value: string) => {
+    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return regex.test(value);
   };
 
+  const handleLogin = async () => {
+    // 🔴 Champs vides
+    if (!email || !password) {
+      Alert.alert("Erreur ❌", "Veuillez remplir tous les champs !");
+      return;
+    }
+
+    // 🔴 Email invalide
+    if (!isValidEmail(email)) {
+      Alert.alert("Erreur ❌", "Adresse email invalide !");
+      return;
+    }
+
+    // 🔴 Mot de passe trop court
+    if (password.length < 6) {
+      Alert.alert("Erreur ❌", "Mot de passe trop court !");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await api.post("/api/auth/login", {
+        email: email.trim(),
+        password,
+      });
+
+      Alert.alert("Succès ✅", "Connexion réussie");
+
+      // 🔥 Récupération du rôle
+      const role =
+        response.data?.data?.role ||
+        response.data?.user?.role ;
+
+      // 🔥 Redirection selon le rôle
+      if (role === "ADMIN") {
+        router.replace("/(tabs)/admin/admin");
+
+      } else {
+        alert("Erreur ❌");
+      }
+
+    } catch (error: any) {
+      Alert.alert(
+        "Erreur ❌",
+        error.response?.data?.message || "Email ou mot de passe incorrect"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ================= UI ================= */
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -33,6 +110,8 @@ export default function LoginScreen() {
           style={styles.input}
           value={email}
           onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
         />
 
         <TextInput
@@ -44,26 +123,33 @@ export default function LoginScreen() {
           onChangeText={setPassword}
         />
 
-        <TouchableOpacity >
+        <TouchableOpacity>
           <Text style={styles.forgot}>Mot de passe oublié ?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={handleLogin}>
-          <Text style={styles.buttonText}>Se connecter</Text>
+        <TouchableOpacity
+          style={[styles.button, loading && { opacity: 0.6 }]}
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          <Text style={styles.buttonText}>
+            {loading ? "Connexion..." : "Se connecter"}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Footer / inscription */}
+      {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>Vous n’avez pas de compte ?</Text>
-        <TouchableOpacity>
-          <Text style={styles.register} onPress={() => router.push("/(tabs)/user/register")}>Créer un compte</Text>
+        <TouchableOpacity onPress={() => router.push("/(tabs)/user/register")}>
+          <Text style={styles.register}>Créer un compte</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+/* ================= STYLES ================= */
 const styles = StyleSheet.create({
   container: {
     flex: 1,

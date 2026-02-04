@@ -13,31 +13,30 @@ import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
 import axios, { AxiosError } from "axios";
 
-// ⚠️ CONFIGURATION AXIOS - IP CORRIGÉE
-const YOUR_COMPUTER_IP = "192.168.1.7"; // REMPLACEZ AVEC VOTRE IP
-const API_BASE_URL = `http://${YOUR_COMPUTER_IP}:5000`;
-
-// Configuration dynamique pour différentes plateformes
+// ✅ CONFIGURATION CORRECTE POUR ÉMULATEUR ANDROID
 const getBaseURL = () => {
   if (__DEV__) {
     if (Platform.OS === 'ios') {
       // iOS simulator - utilise localhost
       return 'http://localhost:5000';
     } else if (Platform.OS === 'android') {
-      // Android emulator - utilise IP spéciale
+      // ✅ CORRECTION : Android emulator utilise 10.0.2.2
       return 'http://10.0.2.2:5000';
     } else {
       // Téléphone physique - utilise l'IP du PC
-      return API_BASE_URL;
+      // Remplacez par votre IP réelle pour téléphone physique
+      return 'http://192.168.1.7:5000';
     }
   }
-  return API_BASE_URL; // En production
+  return 'https://votre-api-production.com'; // En production
 };
+
+const API_BASE_URL = getBaseURL();
 
 // Créer une instance axios avec configuration
 const api = axios.create({
-  baseURL: getBaseURL(),
-  timeout: 15000, // 15 secondes de timeout
+  baseURL: API_BASE_URL,
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
     "Accept": "application/json",
@@ -61,25 +60,12 @@ interface ApiResponse {
   success?: boolean;
 }
 
-interface ApiError {
-  code?: string;
-  message: string;
-  response?: {
-    status: number;
-    data: ApiResponse;
-  };
-  config?: {
-    url?: string;
-    method?: string;
-  };
-}
-
 // Fonction de test de connexion
 const testConnection = async () => {
   console.log("🔍 Test connexion au serveur...");
   console.log("Platform:", Platform.OS);
-  console.log("Base URL:", getBaseURL());
-  console.log("Test URL:", `${getBaseURL()}/api/test`);
+  console.log("Base URL:", API_BASE_URL);
+  console.log("Test URL:", `${API_BASE_URL}/api/test`);
   
   try {
     const response = await api.get("/api/test");
@@ -87,7 +73,7 @@ const testConnection = async () => {
     Alert.alert(
       "Test Réussi ✅", 
       `Serveur: ${response.data.message}\n` +
-      `IP: ${YOUR_COMPUTER_IP}\n` +
+      `URL: ${API_BASE_URL}\n` +
       `Plateforme: ${Platform.OS}`
     );
     return true;
@@ -97,23 +83,21 @@ const testConnection = async () => {
     let errorMessage = "Erreur inconnue";
     
     if (axios.isAxiosError(error)) {
-      // Erreur Axios
       const axiosError = error as AxiosError;
       if (axiosError.code === 'ECONNABORTED') {
         errorMessage = "Timeout: Le serveur ne répond pas après 15 secondes";
       } else if (axiosError.message.includes('Network Error')) {
         errorMessage = 
-          "Erreur réseau. Vérifiez:\n\n" +
-          "1. ✅ Le serveur tourne-t-il ? (npm run dev)\n" +
-          "2. ✅ IP correcte ? Actuelle: " + YOUR_COMPUTER_IP + "\n" +
-          "3. ✅ Même réseau WiFi ?\n" +
-          "4. ✅ Port 5000 ouvert ?\n" +
-          "5. 🔧 Solution: Lancez 'expo start --tunnel'";
+          `Erreur réseau. Vérifiez:\n\n` +
+          `1. ✅ Le serveur tourne-t-il ? (npm run dev)\n` +
+          `2. ✅ URL correcte ? Actuelle: ${API_BASE_URL}\n` +
+          `3. ✅ Port 5000 ouvert sur votre PC ?\n` +
+          `4. ✅ Pour Android Emulator: utiliser 10.0.2.2\n` +
+          `5. 🔧 Solution: Vérifiez que le serveur écoute sur 0.0.0.0`;
       } else if (axiosError.response) {
         errorMessage = `Serveur: ${axiosError.response.status} - ${(axiosError.response.data as ApiResponse)?.message || 'Erreur serveur'}`;
       }
     } else if (error instanceof Error) {
-      // Erreur JavaScript standard
       errorMessage = error.message;
     }
     
@@ -135,39 +119,33 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
 
   const validateForm = () => {
-    // Validation des champs requis
     if (!nom || !prenom || !email || !password || !confirmPassword || !cin || !telephone) {
       Alert.alert("Erreur", "Veuillez remplir tous les champs !");
       return false;
     }
 
-    // Validation email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       Alert.alert("Erreur", "Veuillez entrer un email valide !");
       return false;
     }
 
-    // Validation mot de passe
     if (password.length < 6) {
       Alert.alert("Erreur", "Le mot de passe doit contenir au moins 6 caractères !");
       return false;
     }
 
-    // Validation confirmation mot de passe
     if (password !== confirmPassword) {
       Alert.alert("Erreur", "Les mots de passe ne correspondent pas !");
       return false;
     }
 
-    // Validation téléphone
     const phoneRegex = /^0[5-7]\d{8}$/;
     if (!phoneRegex.test(telephone)) {
       Alert.alert("Erreur", "Numéro de téléphone invalide. Format: 05xxxxxxxx ou 06xxxxxxxx ou 07xxxxxxxx");
       return false;
     }
 
-    // Validation CIN
     if (cin.length !== 8 || !/^\d+$/.test(cin)) {
       Alert.alert("Erreur", "Le CIN doit contenir exactement 8 chiffres !");
       return false;
@@ -177,7 +155,6 @@ export default function RegisterScreen() {
   };
 
   const handleRegister = async () => {
-    // Test d'abord la connexion
     const isConnected = await testConnection();
     if (!isConnected) {
       Alert.alert("Erreur", "Veuillez d'abord tester la connexion au serveur");
@@ -199,18 +176,17 @@ export default function RegisterScreen() {
     };
 
     console.log("📤 Envoi des données:", { ...userData, password: "***" });
-    console.log("URL complète:", `${getBaseURL()}/api/users/register`);
+    console.log("URL complète:", `${API_BASE_URL}/api/users/register`);
 
     try {
       setLoading(true);
 
-      const response = await api.post<ApiResponse>("/api/users/register", userData);
+      const response = await api.post<ApiResponse>("/api/users/creruser", userData);
       
       console.log("✅ Réponse serveur:", response.data);
 
       Alert.alert("Succès ✅", response.data.message || "Compte créé avec succès ✅");
 
-      // Reset form
       setNom("");
       setPrenom("");
       setEmail("");
@@ -220,7 +196,6 @@ export default function RegisterScreen() {
       setTelephone("");
       setRegion("Fès");
 
-      // Redirection vers l'écran de connexion après 2 secondes
       setTimeout(() => {
         router.push("/(tabs)");
       }, 2000);
@@ -243,13 +218,13 @@ export default function RegisterScreen() {
           errorMessage = "La connexion a expiré. Vérifiez votre connexion internet.";
         } else if (axiosError.message.includes('Network Error')) {
           errorMessage = 
-            "Impossible de se connecter au serveur.\n\n" +
-            "Vérifiez que:\n" +
-            "1. Le serveur tourne sur " + YOUR_COMPUTER_IP + ":5000\n" +
-            "2. Votre PC et téléphone sont sur le même WiFi\n" +
-            "3. Le pare-feu Windows autorise le port 5000\n\n" +
-            "Solution rapide:\n" +
-            "- Lancez 'expo start --tunnel' dans le terminal Expo";
+            `Impossible de se connecter au serveur.\n\n` +
+            `Vérifiez que:\n` +
+            `1. Le serveur tourne sur ${API_BASE_URL}\n` +
+            `2. Pour Android Emulator: URL doit être http://10.0.2.2:5000\n` +
+            `3. Le pare-feu Windows autorise le port 5000\n\n` +
+            `Solution:\n` +
+            `- Dans server.js, utilisez: app.listen(5000, '0.0.0.0')`;
         } else if (axiosError.response) {
           if (axiosError.response.status === 400) {
             errorMessage = axiosError.response.data?.message || "Données invalides";
@@ -274,16 +249,14 @@ export default function RegisterScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>Créer un compte</Text>
         <Text style={styles.subtitle}>Votes Maroc 🇲🇦</Text>
         <Text style={styles.debugInfo}>
-          Plateforme: {Platform.OS} | IP: {YOUR_COMPUTER_IP}
+          Plateforme: {Platform.OS} | URL: {API_BASE_URL}
         </Text>
       </View>
 
-      {/* Boutons de test */}
       <View style={styles.testButtons}>
         <TouchableOpacity
           style={[styles.testButton, { backgroundColor: '#4CAF50' }]}
@@ -293,7 +266,6 @@ export default function RegisterScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Formulaire */}
       <View style={styles.form}>
         <TextInput
           placeholder="Nom *"
@@ -369,7 +341,6 @@ export default function RegisterScreen() {
           maxLength={10}
         />
 
-        {/* Région */}
         <View style={styles.pickerContainer}>
           <Picker
             selectedValue={region}
@@ -386,7 +357,6 @@ export default function RegisterScreen() {
           </Picker>
         </View>
 
-        {/* Button */}
         <TouchableOpacity
           style={[styles.button, loading && { opacity: 0.6 }]}
           onPress={handleRegister}
@@ -397,7 +367,6 @@ export default function RegisterScreen() {
           </Text>
         </TouchableOpacity>
 
-        {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>Vous avez déjà un compte ?</Text>
           <TouchableOpacity onPress={() => router.push("/(tabs)")}>
@@ -409,7 +378,6 @@ export default function RegisterScreen() {
   );
 }
 
-// Styles
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
